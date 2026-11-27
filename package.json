@@ -1,0 +1,13 @@
+{
+  "name": "nethra-task-management-api",
+  "version": "1.0.0",
+  "description": "YR NOVATECH Task 3 - Task Management REST API with SQLite and Interactive Dashboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "sql.js": "^1.11.0"
+  }
+}

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Management REST API — Nethra R</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0b1120; color: #e2e8f0; padding: 24px; }
+    .container { max-width: 920px; margin: 0 auto; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 1.5rem; color: #f8fafc; }
+    .badge { background: #1e293b; border: 1px solid #334155; padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; color: #93c5fd; }
+    a { color: #60a5fa; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 18px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    input, select, textarea, button {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid #374151; background: #0f172a; color: #f8fafc; font-size: 0.95rem;
+    }
+    button { cursor: pointer; background: #2563eb; border: none; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; }
+    button.danger { background: #dc2626; width: auto; padding: 6px 12px; font-size: 0.85rem; }
+    button.small { width: auto; padding: 6px 12px; font-size: 0.85rem; }
+    .task-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid #1f2937; border-radius: 10px; margin-bottom: 10px; background: #0f172a; }
+    .task-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+    .task-meta { font-size: 0.82rem; color: #94a3b8; }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    pre { background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 0.85rem; color: #86efac; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Task Management REST API</h1>
+        <div class="task-meta">YR NOVATECH Task 3 • Express + SQLite CRUD Dashboard</div>
+      </div>
+      <div class="actions">
+        <span class="badge">SQLite Ready</span>
+        <a class="badge" href="/api" target="_blank">GET /api</a>
+        <a class="badge" href="/api-docs" target="_blank">GET /api-docs</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.1rem;">Create New Task (POST /api/tasks)</h2>
+      <form id="taskForm">
+        <div class="grid" style="margin-bottom:12px;">
+          <input id="title" type="text" placeholder="Task title (required)" required />
+          <select id="status">
+            <option value="pending">pending</option>
+            <option value="in_progress">in_progress</option>
+            <option value="completed">completed</option>
+          </select>
+          <select id="priority">
+            <option value="low">low</option>
+            <option value="medium" selected>medium</option>
+            <option value="high">high</option>
+          </select>
+        </div>
+        <div style="margin-bottom:12px;">
+          <input id="description" type="text" placeholder="Description (optional)" />
+        </div>
+        <button type="submit">Add Task</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0;font-size:1.1rem;">Tasks (GET /api/tasks)</h2>
+        <button class="secondary small" onclick="loadTasks()">Refresh</button>
+      </div>
+      <div id="tasksList">Loading tasks...</div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:1.1rem;">Latest API JSON Response</h2>
+      <pre id="apiOutput">Ready.</pre>
+    </div>
+  </div>
+
+  <script>
+    const outputEl = document.getElementById('apiOutput');
+    const listEl = document.getElementById('tasksList');
+
+    function showJson(data) {
+      outputEl.textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function loadTasks() {
+      const res = await fetch('/api/tasks');
+      const data = await res.json();
+      showJson(data);
+
+      if (!data.data || data.data.length === 0) {
+        listEl.innerHTML = '<div class="task-meta">No tasks found. Create one above.</div>';
+        return;
+      }
+
+      listEl.innerHTML = data.data.map(task => `
+        <div class="task-item">
+          <div>
+            <div class="task-title">${escapeHtml(task.title)}</div>
+            <div class="task-meta">${escapeHtml(task.description || 'No description')}</div>
+            <div class="task-meta" style="margin-top:4px;">ID: #${task.id} • Status: <strong>${task.status}</strong> • Priority: <strong>${task.priority}</strong></div>
+          </div>
+          <div class="actions">
+            <button class="secondary small" onclick="cycleStatus(${task.id}, '${task.status}')">Toggle Status</button>
+            <button class="danger" onclick="deleteTask(${task.id})">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('taskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        title: document.getElementById('title').value,
+        description: document.getElementById('description').value,
+        status: document.getElementById('status').value,
+        priority: document.getElementById('priority').value
+      };
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      showJson(data);
+      if (res.ok) {
+        e.target.reset();
+        loadTasks();
+      }
+    });
+
+    async function cycleStatus(id, current) {
+      const order = ['pending', 'in_progress', 'completed'];
+      const nextStatus = order[(order.indexOf(current) + 1) % order.length];
+      const res = await fetch(`/api/tasks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      const data = await res.json();
+      showJson(data);
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      const res = await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      showJson(data);
+      loadTasks();
+    }
+
+    loadTasks();
+  </script>
+</body>
+</html>
